@@ -1,0 +1,209 @@
+import React, { useState, useMemo } from "react";
+import { LineChart, Line, XAxis, YAxis, Tooltip, CartesianGrid, ResponsiveContainer, BarChart, Bar } from "recharts";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+
+// Relatório Dashboard - componente React de arquivo único
+// Requisitos: Tailwind está disponível no projeto. Recharts está instalado.
+
+export default function RelatorioDashboard() {
+  // Dados de exemplo — substitua pelos seus dados reais
+  const sampleData = [
+    { date: "2025-11-01", vendas: 120, clientes: 34, receita: 4300 },
+    { date: "2025-11-02", vendas: 95, clientes: 28, receita: 3200 },
+    { date: "2025-11-03", vendas: 150, clients: 40, receita: 5600, clientes: 40 },
+    { date: "2025-11-04", vendas: 80, clientes: 20, receita: 2100 },
+    { date: "2025-11-05", vendas: 200, clientes: 55, receita: 8200 },
+    { date: "2025-11-06", vendas: 170, clientes: 48, receita: 7000 },
+    { date: "2025-11-07", vendas: 140, clientes: 37, receita: 5300 }
+  ];
+
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const [data, setData] = useState(sampleData);
+
+  // Filtra por range de datas
+  const filtered = useMemo(() => {
+    if (!from && !to) return data;
+    const fromTs = from ? new Date(from).getTime() : -Infinity;
+    const toTs = to ? new Date(to).getTime() : Infinity;
+    return data.filter(d => {
+      const t = new Date(d.date).getTime();
+      return t >= fromTs && t <= toTs;
+    });
+  }, [from, to, data]);
+
+  // KPIs
+  const kpis = useMemo(() => {
+    const totalVendas = filtered.reduce((s, r) => s + (r.vendas || 0), 0);
+    const totalClientes = filtered.reduce((s, r) => s + (r.clientes || 0), 0);
+    const totalReceita = filtered.reduce((s, r) => s + (r.receita || 0), 0);
+    const mediaTicket = totalVendas ? (totalReceita / totalVendas).toFixed(2) : "0.00";
+    return { totalVendas, totalClientes, totalReceita, mediaTicket };
+  }, [filtered]);
+
+  // Exporta CSV simples
+  function exportCSV() {
+    const headers = ["date", "vendas", "clientes", "receita"];
+    const rows = [headers.join(",")].concat(
+      filtered.map(r => `${r.date},${r.vendas || ""},${r.clientes || ""},${r.receita || ""}`)
+    );
+    const csv = rows.join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "relatorio.csv";
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  // Imprime página (estilize com print styles se desejar)
+  function handlePrint() {
+    window.print();
+  }
+
+  return (
+    <div className="min-h-screen bg-slate-50 p-6">
+      <header className="max-w-7xl mx-auto mb-6 flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-bold">Painel de Relatório</h1>
+          <p className="text-sm text-slate-600">Visão rápida das métricas e exportação de dados</p>
+        </div>
+        <div className="flex gap-2 items-center">
+          <Button onClick={handlePrint}>Imprimir</Button>
+          <Button onClick={exportCSV}>Exportar CSV</Button>
+        </div>
+      </header>
+
+      <main className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-4 gap-6">
+        {/* Filtros e KPIs */}
+        <section className="lg:col-span-1 space-y-4">
+          <Card>
+            <CardHeader>
+              <h3 className="font-semibold">Filtros</h3>
+            </CardHeader>
+            <CardContent>
+              <label className="block text-sm">De</label>
+              <input type="date" value={from} onChange={e => setFrom(e.target.value)} className="w-full p-2 border rounded mt-1" />
+              <label className="block text-sm mt-3">Até</label>
+              <input type="date" value={to} onChange={e => setTo(e.target.value)} className="w-full p-2 border rounded mt-1" />
+              <div className="flex gap-2 mt-4">
+                <Button onClick={() => { setFrom(""); setTo(""); }}>Limpar</Button>
+                <Button onClick={() => setData(sampleData)}>Resetar dados</Button>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <h3 className="font-semibold">KPIs</h3>
+            </CardHeader>
+            <CardContent>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="p-3 bg-white rounded shadow">
+                  <div className="text-sm text-slate-500">Vendas</div>
+                  <div className="text-lg font-bold">{kpis.totalVendas}</div>
+                </div>
+                <div className="p-3 bg-white rounded shadow">
+                  <div className="text-sm text-slate-500">Clientes</div>
+                  <div className="text-lg font-bold">{kpis.totalClientes}</div>
+                </div>
+                <div className="p-3 bg-white rounded shadow">
+                  <div className="text-sm text-slate-500">Receita</div>
+                  <div className="text-lg font-bold">R$ {kpis.totalReceita}</div>
+                </div>
+                <div className="p-3 bg-white rounded shadow">
+                  <div className="text-sm text-slate-500">Ticket Médio</div>
+                  <div className="text-lg font-bold">R$ {kpis.mediaTicket}</div>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        </section>
+
+        {/* Gráficos e Tabela */}
+        <section className="lg:col-span-3 space-y-6">
+          <Card>
+            <CardHeader>
+              <h3 className="font-semibold">Receita por data</h3>
+            </CardHeader>
+            <CardContent className="h-64">
+              <ResponsiveContainer width="100%" height="100%">
+                <LineChart data={filtered} margin={{ top: 10, right: 20, left: 0, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" />
+                  <XAxis dataKey="date" />
+                  <YAxis />
+                  <Tooltip />
+                  <Line type="monotone" dataKey="receita" stroke="#8884d8" strokeWidth={3} />
+                </LineChart>
+              </ResponsiveContainer>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <h3 className="font-semibold">Vendas x Clientes</h3>
+            </CardHeader>
+            <CardContent className="h-44">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={filtered}>
+                  <CartesianGrid strokeDasharray="3 3" />
+                  <XAxis dataKey="date" />
+                  <YAxis />
+                  <Tooltip />
+                  <Bar dataKey="vendas" />
+                  <Bar dataKey="clientes" />
+                </BarChart>
+              </ResponsiveContainer>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <h3 className="font-semibold">Tabela detalhada</h3>
+            </CardHeader>
+            <CardContent>
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm table-auto">
+                  <thead>
+                    <tr className="text-left border-b">
+                      <th className="p-2">Data</th>
+                      <th className="p-2">Vendas</th>
+                      <th className="p-2">Clientes</th>
+                      <th className="p-2">Receita (R$)</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filtered.map((r, i) => (
+                      <tr key={i} className="border-b last:border-b-0">
+                        <td className="p-2">{r.date}</td>
+                        <td className="p-2">{r.vendas}</td>
+                        <td className="p-2">{r.clientes}</td>
+                        <td className="p-2">{r.receita}</td>
+                      </tr>
+                    ))}
+                    {filtered.length === 0 && (
+                      <tr><td colSpan={4} className="p-4 text-center text-slate-500">Nenhum registro no intervalo selecionado.</td></tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </CardContent>
+          </Card>
+        </section>
+      </main>
+
+      <footer className="max-w-7xl mx-auto mt-8 text-sm text-slate-500">Gerado em {new Date().toLocaleString()}</footer>
+
+      {/* Print styles */}
+      <style jsx global>{`
+        @media print {
+          body { background: white; }
+          header, footer, button { display: none !important; }
+          .no-print { display: none !important; }
+        }
+      `}</style>
+    </div>
+  );
+}
